@@ -1,0 +1,1 @@
+{"name": "Veiling", "short_name": "Veiling", "lang": "nl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f2f5fb", "theme_color": "#f2f5fb", "icons": [{"src": "icoon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icoon-512.png", "sizes": "512x512", "type": "image/png"}]}

@@ -1,0 +1,44 @@
+<!doctype html><html lang=nl><head><meta charset=utf-8><meta name=viewport content="viewport-fit=cover,width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer><title>Veiling</title>
+<link rel=manifest href=manifest.webmanifest><link rel=apple-touch-icon href=icoon-180.png><link rel=icon href=icoon-192.png><meta name=apple-mobile-web-app-capable content=yes><meta name=mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-title content=Veiling><meta name=apple-mobile-web-app-status-bar-style content=default><meta name=theme-color content="#f2f5fb" media="(prefers-color-scheme:light)"><meta name=theme-color content="#0b1222" media="(prefers-color-scheme:dark)">
+<style>
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#f2f5fb;color:#102044;font:16px system-ui;padding:20px;box-sizing:border-box}
+form{width:100%;max-width:340px;text-align:center}img{width:84px;border-radius:20px}h1{margin:14px 0 6px;font-size:26px}p{line-height:1.45;margin:8px 0 16px}
+label{display:block;text-align:left;font-weight:600;margin-bottom:6px}input,button{width:100%;box-sizing:border-box;min-height:50px;font:600 17px system-ui;border-radius:14px;padding:0 14px}
+input{border:1px solid #93a0bd;background:#fff;color:inherit;letter-spacing:1px}button{margin-top:12px;border:0;background:#154ae7;color:#fff}button:disabled{opacity:.6}#fout{color:#b3261e;min-height:1.5em}
+@media(prefers-color-scheme:dark){body{background:#0b1222;color:#e6ecfb}input{background:#16203a;border-color:#56658a}#fout{color:#ffb4ab}}
+</style></head><body><form hidden><img src="icoon-192.png" alt=""><h1>Veiling</h1><p>Vul de toegangscode van de groep in. Dat hoeft op dit toestel maar één keer.</p><label for=code>Toegangscode</label><input id=code autocomplete=off autocapitalize=none autocorrect=off spellcheck=false placeholder="xxxx-xxxx-xxxx"><button>Openen</button><p id=fout role=alert></p></form>
+<script>
+(()=>{
+ const form=document.querySelector('form'),veld=form.querySelector('input'),knop=form.querySelector('button'),fout=form.querySelector('#fout')
+ const toon=x=>{form.hidden=false;fout.textContent=x||'';knop.disabled=false;knop.textContent='Openen'}
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
+ if(!window.DecompressionStream||!window.crypto?.subtle){form.innerHTML='<h1>Veiling</h1><p>Hiervoor is iOS 16.4 of nieuwer nodig. Werk je telefoon bij via Instellingen → Algemeen → Software-update.</p>';form.hidden=false;return}
+ const b64=x=>btoa(String.fromCharCode(...x)),uit=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0))
+ let pak
+ // app.bin: 16 bytes zout, 12 bytes iv en daarna de versleutelde, ingepakte pagina.
+ const haal=()=>pak||=fetch('app.bin',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()}).then(x=>new Uint8Array(x)).catch(e=>{pak=null;throw Error('net')})
+ async function sleutel(code,zout){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:zout,iterations:600000},k,256))
+ }
+ async function open(ruw){
+  const d=await haal(),k=await crypto.subtle.importKey('raw',ruw,'AES-GCM',false,['decrypt'])
+  const open=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},k,d.slice(28))
+  const html=await new Response(new Blob([open]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  document.open();document.write(html);document.close()
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();const code=veld.value.toLowerCase().replace(/[^a-z0-9]/g,'');if(!code)return toon('Vul de code in.')
+  knop.disabled=true;knop.textContent='Openen…';fout.textContent=''
+  try{
+   const k=await sleutel(code,(await haal()).slice(0,16))
+   const vast=()=>{try{localStorage.setItem('toegang',b64(k))}catch{}}
+   await crypto.subtle.decrypt({name:'AES-GCM',iv:(await haal()).slice(16,28)},await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']),(await haal()).slice(28))
+   vast();await open(k)
+  }catch(x){toon(x.message==='net'?'De app kon niet laden. Heb je internet?':'Deze code klopt niet.')}
+ }
+ let oud='';try{oud=localStorage.getItem('toegang')||''}catch{}
+ if(!oud)return toon()
+ open(uit(oud)).catch(x=>toon(x.message==='net'?'De app kon niet laden. Probeer het nog eens als je internet hebt.':'De toegangscode is veranderd. Vul de nieuwe in.'))
+})()
+</script></body></html>
