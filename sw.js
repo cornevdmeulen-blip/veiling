@@ -1,5 +1,5 @@
 // Eerst het net, zodat iedereen de nieuwste versie krijgt. Zonder internet opent de laatst geladen versie.
-const KAST='veiling-ec5f6d216272',VAST=['./','app.bin','icoon-192.png','manifest.webmanifest']
+const KAST='veiling-53cc8184337f',VAST=['./','app.bin','icoon-192.png','manifest.webmanifest']
 self.addEventListener('install',e=>e.waitUntil(caches.open(KAST).then(c=>c.addAll(VAST.map(x=>new Request(x,{cache:'no-cache'})))).then(()=>skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(x=>x.startsWith('veiling-')&&x!==KAST).map(x=>caches.delete(x)))).then(()=>clients.claim())))
 self.addEventListener('fetch',e=>{
